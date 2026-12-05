@@ -3,9 +3,17 @@
 Standalone Fabric mod for Minecraft 26.2. No Mythlings code or dependency.
 
 ## Commands
-- `/legion spawn` — assemble 3,000 real zombie soldiers in a 60 × 50 formation in front of you.
+- `/legion spawn` — assemble 3,000 player-shaped soldiers in a 60 × 50 formation in front of you.
 - `/legion cancel` — cancel the remaining queued spawns.
 
-Soldiers are actual zombie mobs, not armor stands. Each wears netherite armor with a varied trim and holds a netherite sword. Their AI is disabled, they are invulnerable and persistent, and their formation and facing use your player body's direction rather than your camera direction. Spawning is throttled to 24 soldiers per server tick to reduce a single-tick spike.
+Soldiers use Minecraft's built-in `minecraft:mannequin` avatar entity: a full player model, not an armor stand or zombie. Each gets a randomized skin from the 26.2 built-in player skins and two bundled CC0 skin textures, Netherite armor with varied trims, and a Netherite sword. Mannequins have no AI, are immovable, invulnerable, silent, and have their NPC description hidden.
+
+The formation and all soldier facings use your player's body yaw, not your camera look direction. Spawning is throttled to 24 soldiers per server tick to reduce a single-tick spike.
+
+The two additional 64×64 skin PNGs are downloaded during the GitHub build from MojoLauncher under CC0 1.0:
+- Cyan Hoodie
+- Rose Explorer
+
+Skin source and license: https://mojolauncher.net/mojo-launcher-skin-download/
 
 Requires Minecraft 26.2, Fabric Loader 0.19.5+, Fabric API 0.161.0+26.2, and Java 25.
