@@ -23,7 +23,7 @@ public final class Legion3000 implements ModInitializer {
     private static final int TOTAL_SOLDIERS = 3000;
     private static final int COLUMNS = 60;
     private static final int ROWS = 50;
-    private static final int PER_TICK = 24;
+    private static final int PER_TICK = 12;
     private static final Queue<String> pendingSummons = new ArrayDeque<>();
     private static MinecraftServer activeServer;
 
@@ -59,6 +59,17 @@ public final class Legion3000 implements ModInitializer {
                     .then(Commands.literal("spawn").executes(context -> {
                         ServerPlayer player = context.getSource().getPlayerOrException();
                         beginSpawn(context.getSource(), player);
+                        return Command.SINGLE_SUCCESS;
+                    }))
+                    .then(Commands.literal("remove").executes(context -> {
+                        context.getSource().getServer().getCommands().performPrefixedCommand(
+                                context.getSource(),
+                                "kill @e[type=minecraft:mannequin,tag=legion3000]"
+                        );
+                        context.getSource().sendSuccess(
+                                () -> Component.literal("Removed the Eternal Legion mannequins."),
+                                true
+                        );
                         return Command.SINGLE_SUCCESS;
                     }))
                     .then(Commands.literal("cancel").executes(context -> {
@@ -151,10 +162,11 @@ public final class Legion3000 implements ModInitializer {
         String profile = "{texture:" + quote(skin) + ",model:" + quote("wide") + "}";
 
         return String.format(java.util.Locale.ROOT,
-                "summon minecraft:mannequin %.3f %.3f %.3f {profile:%s,pose:" + quote("standing")
+                "summon minecraft:mannequin %.3f %.3f %.3f {Tags:["
+                        + quote("legion3000") + "],profile:%s,pose:" + quote("standing")
                         + ",main_hand:" + quote("right")
                         + ",immovable:1b,hide_description:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,"
-                        + "Rotation:[%.1ff,0f],equipment:{head:%s,chest:%s,legs:%s,feet:%s,mainhand:%s}}",
+                        + "Rotation:[%.1ff,-12f],equipment:{head:%s,chest:%s,legs:%s,feet:%s,mainhand:%s}}",
                 x, y, z, profile, bodyYaw, helmet, chest, legs, boots, sword);
     }
 
