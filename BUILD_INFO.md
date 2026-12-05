@@ -1,0 +1,1 @@
+Legion 3000 standalone Fabric 26.2 build trigger. Source and workflow are in this repository.
