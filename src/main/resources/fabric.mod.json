@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "legion3000",
+  "version": "${version}",
+  "name": "Legion 3000",
+  "description": "Spawn 3,000 stationary armored soldiers in formation.",
+  "authors": ["Legion3000"],
+  "environment": "*",
+  "entrypoints": {"main": ["com.legion3000.Legion3000"]},
+  "depends": {"fabricloader": ">=0.19.5", "minecraft": "26.2", "java": ">=25", "fabric-api": "*"}
+}
