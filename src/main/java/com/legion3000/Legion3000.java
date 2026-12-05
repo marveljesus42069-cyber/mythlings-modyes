@@ -20,16 +20,33 @@ import java.util.Queue;
 public final class Legion3000 implements ModInitializer {
     public static final String MOD_ID = "legion3000";
     private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    private static final int TOTAL_SOLDIERS = 3000;
     private static final int COLUMNS = 60;
     private static final int ROWS = 50;
     private static final int PER_TICK = 24;
     private static final Queue<String> pendingSummons = new ArrayDeque<>();
     private static MinecraftServer activeServer;
 
+    // Minecraft's built-in 26.2 player skins plus two bundled CC0 skin files.
+    private static final String[] SKIN_TEXTURES = {
+            "minecraft:entity/player/wide/steve",
+            "minecraft:entity/player/wide/alex",
+            "minecraft:entity/player/wide/ari",
+            "minecraft:entity/player/wide/efe",
+            "minecraft:entity/player/wide/kai",
+            "minecraft:entity/player/wide/makena",
+            "minecraft:entity/player/wide/noor",
+            "minecraft:entity/player/wide/sunny",
+            "minecraft:entity/player/wide/zuri",
+            "legion3000:entity/player/skins/cyan_hoodie",
+            "legion3000:entity/player/skins/rose_explorer"
+    };
+
     private static final String[] TRIM_MATERIALS = {
             "quartz", "iron", "netherite", "redstone", "copper",
             "gold", "emerald", "diamond", "lapis", "amethyst"
     };
+
     private static final String[] TRIM_PATTERNS = {
             "sentry", "dune", "coast", "wild", "ward", "eye", "vex", "tide", "snout", "rib",
             "spire", "wayfinder", "shaper", "silence", "raiser", "host", "flow", "bolt"
@@ -48,22 +65,33 @@ public final class Legion3000 implements ModInitializer {
                         int cancelled = pendingSummons.size();
                         pendingSummons.clear();
                         activeServer = null;
-                        context.getSource().sendSuccess(() -> Component.literal("Cancelled pending legion spawns (" + cancelled + " left)."), false);
+                        context.getSource().sendSuccess(
+                                () -> Component.literal("Cancelled pending legion spawns (" + cancelled + " left)."),
+                                false
+                        );
                         return Command.SINGLE_SUCCESS;
                     })));
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (activeServer != server || pendingSummons.isEmpty()) return;
+
             int spawnedThisTick = 0;
             while (spawnedThisTick < PER_TICK && !pendingSummons.isEmpty()) {
-                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), pendingSummons.poll());
+                server.getCommands().performPrefixedCommand(
+                        server.createCommandSourceStack(),
+                        pendingSummons.poll()
+                );
                 spawnedThisTick++;
             }
+
             if (pendingSummons.isEmpty()) {
                 activeServer = null;
-                server.getPlayerList().broadcastSystemMessage(Component.literal("§6THE ETERNAL LEGION §7has assembled. 3,000 soldiers stand ready."), false);
-                LOGGER.info("Finished spawning the 3,000-soldier legion.");
+                server.getPlayerList().broadcastSystemMessage(
+                        Component.literal("§6THE ETERNAL LEGION §7has assembled. 3,000 soldiers stand ready."),
+                        false
+                );
+                LOGGER.info("Finished spawning the {}-soldier legion.", TOTAL_SOLDIERS);
             }
         });
 
@@ -81,8 +109,8 @@ public final class Legion3000 implements ModInitializer {
             return;
         }
 
-        // Use the player's BODY yaw, not the camera/view yaw.
-        float bodyYaw = player.getVisualRotationYInDegrees();
+        // Entity yaw is the player's body direction. Do not use the camera look vector.
+        float bodyYaw = player.getYRot();
         double radians = Math.toRadians(bodyYaw);
         Vec3 forward = new Vec3(-Math.sin(radians), 0, Math.cos(radians));
         Vec3 right = new Vec3(-Math.cos(radians), 0, -Math.sin(radians));
@@ -93,30 +121,47 @@ public final class Legion3000 implements ModInitializer {
                 double sideOffset = (col - (COLUMNS - 1) / 2.0) * 1.5;
                 double depthOffset = row * 1.5;
                 Vec3 pos = start.add(right.scale(sideOffset)).add(forward.scale(depthOffset));
-                int trimIndex = row * COLUMNS + col;
-                pendingSummons.add(buildSummon(pos.x, pos.y, pos.z, bodyYaw, trimIndex));
+                int soldierIndex = row * COLUMNS + col;
+                pendingSummons.add(buildSummon(pos.x, pos.y, pos.z, bodyYaw, soldierIndex));
             }
         }
 
         activeServer = source.getServer();
-        source.sendSuccess(() -> Component.literal("§6Assembling THE ETERNAL LEGION: 3,000 real zombie soldiers. Use /legion cancel to stop."), true);
-        LOGGER.info("Started spawning a 3000-soldier formation for {}", player.getName().getString());
+        source.sendSuccess(
+                () -> Component.literal("§6Assembling THE ETERNAL LEGION: 3,000 player-skin soldiers. Use /legion cancel to stop."),
+                true
+        );
+        LOGGER.info("Started spawning a {}-soldier formation for {}", TOTAL_SOLDIERS, player.getName().getString());
     }
 
     private static String buildSummon(double x, double y, double z, float bodyYaw, int index) {
         String material = TRIM_MATERIALS[index % TRIM_MATERIALS.length];
         String pattern = TRIM_PATTERNS[(index / TRIM_MATERIALS.length) % TRIM_PATTERNS.length];
+
         String trim = "{material:" + quote("minecraft:" + material)
                 + ",pattern:" + quote("minecraft:" + pattern) + "}";
+
         String helmet = item("netherite_helmet", trim);
         String chest = item("netherite_chestplate", trim);
         String legs = item("netherite_leggings", trim);
         String boots = item("netherite_boots", trim);
         String sword = "{id:" + quote("minecraft:netherite_sword") + ",count:1}";
 
+        String skin = SKIN_TEXTURES[skinIndex(index)];
+        String profile = "{texture:" + quote(skin) + ",model:" + quote("wide") + "}";
+
         return String.format(java.util.Locale.ROOT,
-                "summon minecraft:zombie %.3f %.3f %.3f {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,CanPickUpLoot:0b,Rotation:[%.1ff,0f],equipment:{head:%s,chest:%s,legs:%s,feet:%s,mainhand:%s}}",
-                x, y, z, bodyYaw, helmet, chest, legs, boots, sword);
+                "summon minecraft:mannequin %.3f %.3f %.3f {profile:%s,pose:" + quote("standing")
+                        + ",main_hand:" + quote("right")
+                        + ",immovable:1b,hide_description:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,"
+                        + "Rotation:[%.1ff,0f],equipment:{head:%s,chest:%s,legs:%s,feet:%s,mainhand:%s}}",
+                x, y, z, profile, bodyYaw, helmet, chest, legs, boots, sword);
+    }
+
+    private static int skinIndex(int index) {
+        // A deterministic shuffle so adjacent rows do not all use the same few skins.
+        int mixed = index * 1103515245 + 12345;
+        return Math.floorMod(mixed >>> 16, SKIN_TEXTURES.length);
     }
 
     private static String item(String itemId, String trim) {
