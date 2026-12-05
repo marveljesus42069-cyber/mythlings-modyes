@@ -1,0 +1,115 @@
+package com.legion3000;
+
+import com.mojang.brigadier.Command;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayDeque;
+import java.util.Queue;
+
+public final class Legion3000 implements ModInitializer {
+    public static final String MOD_ID = "legion3000";
+    private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    private static final int TOTAL_SOLDIERS = 3000;
+    private static final int COLUMNS = 60;
+    private static final int ROWS = 50;
+    private static final int PER_TICK = 24;
+    private static final Queue<String> pendingSummons = new ArrayDeque<>();
+    private static MinecraftServer activeServer;
+
+    private static final String[] TRIM_MATERIALS = {
+            "quartz", "iron", "netherite", "redstone", "copper",
+            "gold", "emerald", "diamond", "lapis", "amethyst"
+    };
+    private static final String[] TRIM_PATTERNS = {
+            "sentry", "dune", "coast", "wild", "ward", "eye", "vex", "tide", "snout", "rib",
+            "spire", "wayfinder", "shaper", "silence", "raiser", "host", "flow", "bolt"
+    };
+
+    @Override
+    public void onInitialize() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            dispatcher.register(Commands.literal("legion")
+                    .then(Commands.literal("spawn").executes(context -> {
+                        ServerPlayer player = context.getSource().getPlayerOrException();
+                        beginSpawn(context.getSource(), player);
+                        return Command.SINGLE_SUCCESS;
+                    }))
+                    .then(Commands.literal("cancel").executes(context -> {
+                        int cancelled = pendingSummons.size();
+                        pendingSummons.clear();
+                        context.getSource().sendSuccess(() -> Component.literal("Cancelled pending legion spawns (" + cancelled + " left)."), false);
+                        return Command.SINGLE_SUCCESS;
+                    })));
+        });
+
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (activeServer != server || pendingSummons.isEmpty()) return;
+            int spawnedThisTick = 0;
+            while (spawnedThisTick < PER_TICK && !pendingSummons.isEmpty()) {
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), pendingSummons.poll());
+                spawnedThisTick++;
+            }
+            if (pendingSummons.isEmpty()) {
+                activeServer = null;
+                server.getPlayerList().broadcastSystemMessage(Component.literal("§6THE ETERNAL LEGION §7has assembled. 3,000 soldiers stand ready."), false);
+                LOGGER.info("Finished spawning the 3,000-soldier legion.");
+            }
+        });
+    }
+
+    private static void beginSpawn(CommandSourceStack source, ServerPlayer player) {
+        if (!pendingSummons.isEmpty()) {
+            source.sendFailure(Component.literal("A legion is already being assembled. Use /legion cancel first."));
+            return;
+        }
+
+        Vec3 look = player.getLookAngle();
+        Vec3 forward = new Vec3(look.x, 0, look.z).normalize();
+        if (forward.lengthSqr() < 0.0001) forward = new Vec3(0, 0, 1);
+        Vec3 right = new Vec3(-forward.z, 0, forward.x);
+        Vec3 start = player.position().add(forward.scale(9));
+        float yaw = player.getYRot();
+
+        for (int row = 0; row < ROWS; row++) {
+            for (int col = 0; col < COLUMNS; col++) {
+                double sideOffset = (col - (COLUMNS - 1) / 2.0) * 1.5;
+                double depthOffset = row * 1.5;
+                Vec3 pos = start.add(right.scale(sideOffset)).add(forward.scale(depthOffset));
+                int trimIndex = row * COLUMNS + col;
+                pendingSummons.add(buildSummon(pos.x, pos.y, pos.z, yaw, trimIndex));
+            }
+        }
+
+        activeServer = source.getServer();
+        source.sendSuccess(() -> Component.literal("§6Assembling THE ETERNAL LEGION: 3,000 soldiers. Use /legion cancel to stop."), true);
+        LOGGER.info("Started spawning a 3000-soldier formation for {}", player.getGameProfile().getName());
+    }
+
+    private static String buildSummon(double x, double y, double z, float yaw, int index) {
+        String material = TRIM_MATERIALS[index % TRIM_MATERIALS.length];
+        String pattern = TRIM_PATTERNS[(index / TRIM_MATERIALS.length) % TRIM_PATTERNS.length];
+        String trim = "{material:\"minecraft:" + material + "\",pattern:\"minecraft:" + pattern + "\"}";
+        String helmet = item("netherite_helmet", trim);
+        String chest = item("netherite_chestplate", trim);
+        String legs = item("netherite_leggings", trim);
+        String boots = item("netherite_boots", trim);
+        String sword = "{id:\"minecraft:netherite_sword\",count:1}";
+        return String.format(java.util.Locale.ROOT,
+                "summon minecraft:armor_stand %.3f %.3f %.3f {ShowArms:1b,NoBasePlate:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[%.1ff,0f],equipment:{head:%s,chest:%s,legs:%s,feet:%s,mainhand:%s}}",
+                x, y, z, yaw, helmet, chest, legs, boots, sword);
+    }
+
+    private static String item(String itemId, String trim) {
+        return "{id:\"minecraft:" + itemId + "\",count:1,components:{\"minecraft:trim\":" + trim + "}}";
+    }
+}
