@@ -17,6 +17,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.7.0'
+      - name: Download CC0 Minecraft skin textures
+        run: |
+          skin_dir="src/main/resources/assets/legion3000/textures/entity/player/skins"
+          mkdir -p "$skin_dir"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://mojolauncher.net/downloads/skins/cyan-hoodie.png" \
+            --output "$skin_dir/cyan_hoodie.png"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://mojolauncher.net/downloads/skins/rose-explorer.png" \
+            --output "$skin_dir/rose_explorer.png"
+          file "$skin_dir/cyan_hoodie.png" "$skin_dir/rose_explorer.png"
+          test -s "$skin_dir/cyan_hoodie.png"
+          test -s "$skin_dir/rose_explorer.png"
       - name: Build mod
         run: gradle build --no-daemon
       - uses: actions/upload-artifact@v4
