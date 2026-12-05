@@ -81,12 +81,12 @@ public final class Legion3000 implements ModInitializer {
             return;
         }
 
-        Vec3 look = player.getLookAngle();
-        Vec3 forward = new Vec3(look.x, 0, look.z).normalize();
-        if (forward.lengthSqr() < 0.0001) forward = new Vec3(0, 0, 1);
-        Vec3 right = new Vec3(-forward.z, 0, forward.x);
+        // Use the player's BODY yaw, not the camera/view yaw.
+        float bodyYaw = player.getVisualRotationYInDegrees();
+        double radians = Math.toRadians(bodyYaw);
+        Vec3 forward = new Vec3(-Math.sin(radians), 0, Math.cos(radians));
+        Vec3 right = new Vec3(-Math.cos(radians), 0, -Math.sin(radians));
         Vec3 start = player.position().add(forward.scale(9));
-        float yaw = player.getYRot();
 
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLUMNS; col++) {
@@ -94,16 +94,16 @@ public final class Legion3000 implements ModInitializer {
                 double depthOffset = row * 1.5;
                 Vec3 pos = start.add(right.scale(sideOffset)).add(forward.scale(depthOffset));
                 int trimIndex = row * COLUMNS + col;
-                pendingSummons.add(buildSummon(pos.x, pos.y, pos.z, yaw, trimIndex));
+                pendingSummons.add(buildSummon(pos.x, pos.y, pos.z, bodyYaw, trimIndex));
             }
         }
 
         activeServer = source.getServer();
-        source.sendSuccess(() -> Component.literal("§6Assembling THE ETERNAL LEGION: 3,000 soldiers. Use /legion cancel to stop."), true);
+        source.sendSuccess(() -> Component.literal("§6Assembling THE ETERNAL LEGION: 3,000 real zombie soldiers. Use /legion cancel to stop."), true);
         LOGGER.info("Started spawning a 3000-soldier formation for {}", player.getName().getString());
     }
 
-    private static String buildSummon(double x, double y, double z, float yaw, int index) {
+    private static String buildSummon(double x, double y, double z, float bodyYaw, int index) {
         String material = TRIM_MATERIALS[index % TRIM_MATERIALS.length];
         String pattern = TRIM_PATTERNS[(index / TRIM_MATERIALS.length) % TRIM_PATTERNS.length];
         String trim = "{material:" + quote("minecraft:" + material)
@@ -113,9 +113,10 @@ public final class Legion3000 implements ModInitializer {
         String legs = item("netherite_leggings", trim);
         String boots = item("netherite_boots", trim);
         String sword = "{id:" + quote("minecraft:netherite_sword") + ",count:1}";
+
         return String.format(java.util.Locale.ROOT,
-                "summon minecraft:armor_stand %.3f %.3f %.3f {ShowArms:1b,NoBasePlate:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[%.1ff,0f],equipment:{head:%s,chest:%s,legs:%s,feet:%s,mainhand:%s}}",
-                x, y, z, yaw, helmet, chest, legs, boots, sword);
+                "summon minecraft:zombie %.3f %.3f %.3f {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,CanPickUpLoot:0b,Rotation:[%.1ff,0f],equipment:{head:%s,chest:%s,legs:%s,feet:%s,mainhand:%s}}",
+                x, y, z, bodyYaw, helmet, chest, legs, boots, sword);
     }
 
     private static String item(String itemId, String trim) {
