@@ -3,9 +3,10 @@ package com.legion3000;
 import com.mojang.brigadier.Command;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,7 +20,6 @@ import java.util.Queue;
 public final class Legion3000 implements ModInitializer {
     public static final String MOD_ID = "legion3000";
     private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-    private static final int TOTAL_SOLDIERS = 3000;
     private static final int COLUMNS = 60;
     private static final int ROWS = 50;
     private static final int PER_TICK = 24;
@@ -67,7 +67,7 @@ public final class Legion3000 implements ModInitializer {
             }
         });
 
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             if (activeServer == server) {
                 pendingSummons.clear();
                 activeServer = null;
@@ -106,18 +106,24 @@ public final class Legion3000 implements ModInitializer {
     private static String buildSummon(double x, double y, double z, float yaw, int index) {
         String material = TRIM_MATERIALS[index % TRIM_MATERIALS.length];
         String pattern = TRIM_PATTERNS[(index / TRIM_MATERIALS.length) % TRIM_PATTERNS.length];
-        String trim = "{material:\\"minecraft:" + material + "\\",pattern:\\"minecraft:" + pattern + "\\"}";
+        String trim = "{material:" + quote("minecraft:" + material)
+                + ",pattern:" + quote("minecraft:" + pattern) + "}";
         String helmet = item("netherite_helmet", trim);
         String chest = item("netherite_chestplate", trim);
         String legs = item("netherite_leggings", trim);
         String boots = item("netherite_boots", trim);
-        String sword = "{id:\\"minecraft:netherite_sword\\",count:1}";
+        String sword = "{id:" + quote("minecraft:netherite_sword") + ",count:1}";
         return String.format(java.util.Locale.ROOT,
                 "summon minecraft:armor_stand %.3f %.3f %.3f {ShowArms:1b,NoBasePlate:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[%.1ff,0f],equipment:{head:%s,chest:%s,legs:%s,feet:%s,mainhand:%s}}",
                 x, y, z, yaw, helmet, chest, legs, boots, sword);
     }
 
     private static String item(String itemId, String trim) {
-        return "{id:\\"minecraft:" + itemId + "\\",count:1,components:{\\"minecraft:trim\\":" + trim + "}}";
+        return "{id:" + quote("minecraft:" + itemId)
+                + ",count:1,components:{" + quote("minecraft:trim") + ":" + trim + "}}";
+    }
+
+    private static String quote(String value) {
+        return Character.toString((char) 34) + value + Character.toString((char) 34);
     }
 }
